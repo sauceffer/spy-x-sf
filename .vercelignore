@@ -1,0 +1,10 @@
+node_modules
+dist
+server/data
+.vercel
+.env
+.env.*
+.git
+.vscode
+.idea
+*.log
