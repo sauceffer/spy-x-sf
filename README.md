@@ -43,7 +43,7 @@ npm start         # เปิดเซิร์ฟเวอร์ที่ http:
 # terminal 1 — เซิร์ฟเวอร์เกม (Socket.IO) ที่พอร์ต 3000
 npm run dev-server
 
-# terminal 2 — Vite dev server ที่พอร์ต 5173 (proxy /socket.io ไปที่ 3000)
+# terminal 2 — Vite dev server ที่พอร์ต 5173 (proxy /api/server ไปที่ 3000)
 npm run dev
 ```
 
@@ -97,7 +97,7 @@ npm run build
 PORT=80 npm start        # ควรใช้ pm2 / systemd ครอบอีกชั้น
 ```
 
-ถ้าใช้ Nginx หรือ reverse proxy อื่น อย่าลืมเปิด WebSocket upgrade ให้ path `/socket.io/` ด้วย
+ถ้าใช้ Nginx หรือ reverse proxy อื่น อย่าลืมเปิด WebSocket upgrade ให้ path `/api/server/socket.io` (หรือ path ที่ตั้งผ่าน `SOCKET_IO_PATH`) ด้วย
 
 ### ตัวแปรสภาพแวดล้อม (ไม่บังคับ)
 
