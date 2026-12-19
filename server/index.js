@@ -42,6 +42,10 @@ const PERSISTENCE_ENABLED = !SHARED_ENABLED && !process.env.VERCEL && process.en
 const SHARED_READ_FRESH_MS = Math.max(0, Number(process.env.SPY_X_SF_READ_FRESH_MS) || 400);
 const SHARED_POLL_INTERVAL_MS = Math.max(100, Number(process.env.SPY_X_SF_POLL_INTERVAL_MS) || 1000);
 const SHARED_BACKOFF_MS = Math.max(500, Number(process.env.SPY_X_SF_STORAGE_BACKOFF_MS) || 60000);
+const SHARED_BACKOFF_INITIAL_MS = Math.min(
+  SHARED_BACKOFF_MS,
+  Math.max(500, Number(process.env.SPY_X_SF_STORAGE_BACKOFF_INITIAL_MS) || 1500),
+);
 const SHARED_MAX_RETRIES = 8;
 
 const ROOM_TTL_MS = 12 * 60 * 60 * 1000; // rooms idle for 12h are removed
@@ -265,6 +269,7 @@ const buildTranslations = () => {
 let sharedEtag = null;
 let sharedLastSyncAt = 0;
 let sharedBackoffUntil = 0;
+let sharedFailureStreak = 0;
 let sharedLastError = null;
 let sharedEverSynced = false;
 let pollTimer = null;
@@ -281,16 +286,21 @@ const withLock = (fn) => {
 const sharedUsable = () => SHARED_ENABLED && Date.now() >= sharedBackoffUntil;
 
 const markSharedFailure = (err, context) => {
-  const wasDegraded = Date.now() < sharedBackoffUntil;
-  sharedBackoffUntil = Date.now() + SHARED_BACKOFF_MS;
+  // Retry quickly at first so a single Blob hiccup does not leave instances
+  // out of sync for long; exponential backoff protects against a store that is
+  // really down (e.g. quota exhausted) up to SHARED_BACKOFF_MS.
+  const delay = Math.min(SHARED_BACKOFF_MS, SHARED_BACKOFF_INITIAL_MS * (2 ** Math.min(sharedFailureStreak, 10)));
+  sharedFailureStreak += 1;
+  sharedBackoffUntil = Date.now() + delay;
   sharedLastError = { message: err && err.message ? err.message : String(err), at: new Date().toISOString() };
-  if (!wasDegraded) {
-    console.error(`[spy-x-sf] Shared state ${context} failed; using local state for up to ${Math.round(SHARED_BACKOFF_MS / 1000)}s:`, sharedLastError.message);
+  if (sharedFailureStreak === 1) {
+    console.error(`[spy-x-sf] Shared state ${context} failed; retrying in ${(delay / 1000).toFixed(1)}s (local fallback in the meantime):`, sharedLastError.message);
   }
 };
 
 const markSharedSuccess = () => {
   sharedBackoffUntil = 0;
+  sharedFailureStreak = 0;
   sharedLastError = null;
 };
 
